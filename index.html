@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Recherche de livres</title>
+</head>
+<body>
+  <h1>Recherche de livres</h1>
+
+  <!-- Choix du type de recherche -->
+  <p>
+    <label><input type="radio" name="search_type" value="simple" checked> Recherche simple</label>
+    <label><input type="radio" name="search_type" value="regex"> Recherche avancée (regex)</label>
+  </p>
+
+  <!-- Mot clé / Regex -->
+  <input type="text" id="keyword" placeholder="Entrez un mot ou regex">
+
+  <!-- Tri -->
+  <label for="sort">Trier par :</label>
+  <select id="sort">
+    <option value="count">Occurrences</option>
+    <option value="pagerank">Pagerank</option>
+    <option value="jaccard">Jaccard</option>
+  </select>
+
+  <button onclick="search()">Rechercher</button>
+
+  <h2>Résultats :</h2>
+  <div id="results"></div>
+
+
+
+
+<script>
+  async function search() {
+    const keyword = document.getElementById('keyword').value.trim();
+    const sort = document.getElementById('sort').value;
+    const searchType = document.querySelector('input[name="search_type"]:checked').value;
+
+    if (!keyword) {
+      alert("Veuillez entrer un mot ou regex !");
+      return;
+    }
+
+    // URL du serveur (local ou distant)
+    const baseUrl = `http://${window.location.hostname}:5000`;
+
+    let url = "";
+    if (searchType === "simple") {
+      url = `${baseUrl}/search?keyword=${encodeURIComponent(keyword)}&sort_by=${sort}`;
+    } else {
+      url = `${baseUrl}/search_advanced?regex=${encodeURIComponent(keyword)}&sort_by=${sort}`;
+    }
+
+    try {
+      const startClient = performance.now(); // ⏱ début côté client
+      const res = await fetch(url);
+      const endClient = performance.now();   // ⏱ fin côté client
+
+      if (!res.ok) throw new Error(`Erreur ${res.status}`);
+      const data = await res.json();
+
+      const resultsDiv = document.getElementById('results');
+      resultsDiv.innerHTML = `
+        <p>Temps de réponse coté client : ${(endClient - startClient).toFixed(2)} ms</p>
+        ${data.time_seconds ? `<p>Temps de traitement côté serveur : ${data.time_seconds} s</p>` : ''}
+      `;
+
+      if (!data.results || data.results.length === 0) {
+        resultsDiv.innerHTML += "<p>Aucun résultat trouvé.</p>";
+        return;
+      }
+
+      data.results.forEach(book => {
+        const div = document.createElement("div");
+        div.style.marginBottom = "15px";
+        div.innerHTML = `
+          <strong>${book.title}</strong><br>
+          Occurrences: ${book.occurrences || 0}<br>
+          Pagerank: ${book.pagerank_score.toFixed(10)}, Jaccard: ${book.jaccard_score.toFixed(10)}<br>
+          Mots correspondants: ${book.matched_words ? book.matched_words.join(", ") : keyword}<br>
+          Titres similaires: ${book["Titres similaires"] ? book["Titres similaires"].join(", ") : "N/A"}
+        `;
+        resultsDiv.appendChild(div);
+      });
+
+    } catch (err) {
+      console.error(err);
+      alert("Erreur lors de la recherche !");
+    }
+  }
+</script>
+
+
+
+
+</body>
+</html>
